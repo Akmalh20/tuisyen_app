@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Invois Tuisyen Laoshi Hafiz</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary-blue: #1e3a8a;
+            --secondary-green: #10b981;
+            --light-bg: #f8fafc;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--light-bg);
+            color: #1e293b;
+            padding-bottom: 50px;
+        }
+
+        .navbar {
+            background-color: var(--primary-blue);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .card {
+            border: none;
+            border-radius: 20px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+        }
+
+        .nav-link {
+            border: none !important;
+            border-radius: 15px !important;
+            color: #64748b;
+            font-weight: 600;
+            padding: 12px 25px;
+            background: #fff;
+            margin: 0 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .nav-link.active {
+            background-color: var(--primary-blue) !important;
+            color: white !important;
+        }
+
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+
+        .badge-pending { background: #fee2e2; color: #991b1b; }
+        .badge-paid { background: #dcfce7; color: #166534; }
+
+        .sticky-action-bar {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: white;
+            padding: 15px 30px;
+            border-radius: 50px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            display: none;
+            align-items: center;
+            gap: 15px;
+        }
+
+        /* Invoice Print Styling */
+        @media print {
+            @page { size: A4; margin: 0; }
+            body { background: white !important; visibility: hidden; }
+            .no-print { display: none !important; }
+            #invoice-print-area { 
+                visibility: visible;
+                display: block !important; 
+                position: absolute; 
+                left: 0; 
+                top: 0; 
+                width: 100%; 
+                margin: 0;
+                padding: 0;
+            }
+            .invoice-container { 
+                box-shadow: none !important; 
+                border: none !important; 
+                padding: 40px !important; 
+                width: 100% !important;
+                max-width: none !important;
+            }
+            .print-btn-group { display: none !important; }
+        }
+
+        #bankAccNo {
+            letter-spacing: 1px;
+            font-family: monospace;
+            font-size: 1.1rem;
+            background: #f1f5f9;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        .copy-btn {
+            background: #e2e8f0;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            margin-left: 8px;
+            transition: 0.2s;
+        }
+        .copy-btn:hover { background: #cbd5e1; }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<nav class="navbar navbar-dark mb-4 no-print">
+    <div class="container py-2 d-flex justify-content-between align-items-center">
+        <a class="navbar-brand d-flex align-items-center" href="#">
+            <i class="fas fa-graduation-cap fa-lg me-3 text-warning"></i>
+            <div>
+                <span class="fw-800 d-block lh-1">TUISYEN LAOSHI HAFIZ</span>
+                <small id="syncStatus" class="text-white-50" style="font-size: 0.7rem;">
+                    <i class="fas fa-check-circle me-1"></i> Ready
+                </small>
+            </div>
+        </a>
+    </div>
+</nav>
+
+<div class="container no-print">
+    <!-- Tab Navigation -->
+    <ul class="nav nav-tabs mb-4 justify-content-center" id="mainTab" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" id="dash-tab" data-bs-toggle="tab" data-bs-target="#dash-content">
+                <i class="fas fa-chart-pie me-2"></i>Dashboard
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" id="log-tab" data-bs-toggle="tab" data-bs-target="#log-content">
+                <i class="fas fa-plus-circle me-2"></i>Daftar Sesi
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" id="pay-tab" data-bs-toggle="tab" data-bs-target="#pay-content">
+                <i class="fas fa-list-ul me-2"></i>Senarai & Invois
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Tab 1: Dashboard -->
+        <div class="tab-pane fade show active" id="dash-content">
+            <div class="row g-4 mb-4 text-center">
+                <div class="col-md-4">
+                    <div class="card p-4">
+                        <small class="text-muted fw-bold">PENDAPATAN (RM)</small>
+                        <h2 class="fw-800 text-success mt-1" id="stat-paid">RM 0.00</h2>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card p-4">
+                        <small class="text-muted fw-bold">TUNGGAKAN (RM)</small>
+                        <h2 class="fw-800 text-danger mt-1" id="stat-pending">RM 0.00</h2>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card p-4">
+                        <small class="text-muted fw-bold">JUMLAH SESI</small>
+                        <h2 class="fw-800 text-primary mt-1" id="stat-count">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="card p-4">
+                <h6 class="fw-bold mb-3 text-muted uppercase small">Prestasi Bulanan (RM)</h6>
+                <div style="height: 300px;">
+                    <canvas id="incomeChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 2: Log Kelas -->
+        <div class="tab-pane fade" id="log-content">
+            <div class="card p-4 mx-auto" style="max-width: 650px;">
+                <h5 class="fw-bold mb-4">Daftar Sesi Kelas Baharu</h5>
+                <form id="classForm">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">Nama Pelajar</label>
+                            <input type="text" id="studentName" class="form-control" placeholder="Mula menaip nama murid..." list="studentSuggestions" required>
+                            <datalist id="studentSuggestions"></datalist>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Subjek</label>
+                            <select id="subject" class="form-select" required>
+                                <option value="" disabled selected>Pilih Subjek</option>
+                                <option value="Bahasa Cina">Bahasa Cina</option>
+                                <option value="Bahasa Melayu">Bahasa Melayu</option>
+                                <option value="Bahasa Inggeris">Bahasa Inggeris</option>
+                                <option value="Matematik">Matematik</option>
+                                <option value="Matematik Tambahan">Matematik Tambahan</option>
+                                <option value="Sains">Sains</option>
+                                <option value="Fizik">Fizik</option>
+                                <option value="Kimia">Kimia</option>
+                                <option value="Biologi">Biologi</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Tarikh Kelas</label>
+                            <input type="date" id="classDate" class="form-control" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">Tempoh (Jam)</label>
+                            <input type="number" id="duration" class="form-control" step="0.5" value="1.5" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">Kadar (RM/Jam)</label>
+                            <input type="number" id="rate" class="form-control" value="50" required>
+                        </div>
+                        <div class="col-12 mt-4">
+                            <button type="submit" id="submitBtn" class="btn btn-primary w-100 py-3 fw-bold rounded-pill" style="background-color: var(--primary-blue)">
+                                <span id="btnText">Simpan & Sync ke Cloud</span>
+                                <span id="btnLoading" class="spinner-border spinner-border-sm d-none"></span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Tab 3: Senarai & Invois -->
+        <div class="tab-pane fade" id="pay-content">
+            <div class="card overflow-hidden">
+                <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-light">
+                    <div class="form-check">
+                        <input type="checkbox" id="selectAll" class="form-check-input" onchange="toggleSelectAll(this)">
+                        <label for="selectAll" class="small fw-bold">Pilih Semua</label>
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger border-0" onclick="clearAllData()">
+                        <i class="fas fa-trash"></i> Padam Semua Data
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr class="text-muted small">
+                                <th style="width: 45px;"></th>
+                                <th>PELAJAR / SUBJEK</th>
+                                <th>TARIKH</th>
+                                <th>JUMLAH (RM)</th>
+                                <th>STATUS</th>
+                                <th class="text-end pe-3">AKSI</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recordList"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sticky Action Bar -->
+<div id="actionBar" class="sticky-action-bar no-print">
+    <span class="fw-bold text-primary"><span id="selectedCount">0</span> Sesi Dipilih</span>
+    <div class="vr mx-2"></div>
+    <button class="btn btn-primary btn-sm rounded-pill px-4" onclick="generateBulkInvoice()">
+        <i class="fas fa-file-invoice me-2"></i>Jana Invois / Resit Pukal
+    </button>
+    <button class="btn btn-link btn-sm text-muted text-decoration-none" onclick="deselectAll()">Batal</button>
+</div>
+
+<!-- Invoice/Receipt Print View -->
+<div id="invoice-print-area" style="display: none;">
+    <div class="invoice-container p-5 bg-white mx-auto shadow-sm" style="max-width: 850px; min-height: 1000px; border-radius: 15px;">
+        <div class="row mb-5">
+            <div class="col-7">
+                <h2 class="fw-800 text-primary mb-1">TUISYEN LAOSHI HAFIZ</h2>
+                <p class="text-muted small">
+                    Shah Alam, Selangor, Malaysia<br>
+                    No Telefon : 0196056924 (Call & Whatsapp)<br>
+                    Email : pakupakis257@gmail.com
+                </p>
+            </div>
+            <div class="col-5 text-end">
+                <h1 class="fw-800 text-uppercase text-secondary" id="doc-type">INVOIS</h1>
+                <p class="mb-0 small text-muted">Tarikh Dokumen: <span id="print-date"></span></p>
+            </div>
+        </div>
+
+        <div class="row mb-5">
+            <div class="col-12">
+                <h6 class="text-uppercase text-muted fw-bold small">Disediakan Untuk:</h6>
+                <h4 class="fw-bold" id="customer-name">Nama Pelajar</h4>
+            </div>
+        </div>
+
+        <table class="table mb-5">
+            <thead class="bg-light">
+                <tr>
+                    <th class="py-3 px-3">Tarikh</th>
+                    <th class="py-3">Perkara / Subjek</th>
+                    <th class="text-center py-3">Jam</th>
+                    <th class="text-end py-3">Kadar</th>
+                    <th class="text-end py-3 px-3">Jumlah (RM)</th>
+                </tr>
+            </thead>
+            <tbody id="invoice-items"></tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="4" class="text-end fw-bold py-4">JUMLAH KESELURUHAN</td>
+                    <td class="text-end fw-800 text-primary py-4 px-3" style="font-size: 1.5rem;">
+                        RM <span id="grand-total">0.00</span>
+                    </td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <div class="mt-5 p-4 bg-light rounded-4">
+            <h6 class="fw-bold mb-3"><i class="fas fa-university me-2 text-primary"></i>Maklumat Pembayaran:</h6>
+            <div class="row">
+                <div class="col-12">
+                    <p class="mb-2"><strong>Nama :</strong> MUHAMMAD AKMAL HAFIZ BIN SHAMSHULNIZAM</p>
+                    <p class="mb-0">
+                        <strong>Maybank :</strong> 
+                        <span id="bankAccNo">157353044947</span>
+                        <button class="copy-btn no-print" onclick="copyBankAccount()">
+                            <i class="fas fa-copy"></i> Salin
+                        </button>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-5 text-center text-muted">
+            <p class="small italic">"Terima kasih kerana memilih Tuisyen Laoshi Hafiz sebagai rakan pembelajaran anda."</p>
+        </div>
+
+        <div class="text-center mt-5 no-print gap-2 d-flex justify-content-center pb-5 print-btn-group">
+            <button class="btn btn-primary px-5 py-2 rounded-pill shadow" onclick="printDocument()">
+                <i class="fas fa-print me-2"></i> Cetak / Simpan PDF
+            </button>
+            <button class="btn btn-light px-5 py-2 rounded-pill border" onclick="closePreview()">Tutup</button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    const googleAppScriptURL = "https://script.google.com/macros/s/AKfycbwX2Gqp5OjAkhL0doTi0DXX2_R31PeGBtlBze5gb-cJKR9lNlK51VVQ1erRNJrT5kuHUQ/exec";
+    
+    // Gunakan satu kunci localStorage yang konsisten
+    const STORAGE_KEY = 'laoshi_hafiz_v3_pro';
+    let records = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    let myChart = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('classDate').valueAsDate = new Date();
+        initApp();
+    });
+
+    function initApp() {
+        renderRecords();
+        updateStats();
+        updateChart();
+        updateSelection();
+        updateStudentSuggestions();
+        updateSyncStatus("Ready");
+    }
+
+    // --- FORM SUBMISSION ---
+    document.getElementById('classForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const btnLoading = document.getElementById('btnLoading');
+
+        const rec = {
+            id: 'INV' + Date.now(),
+            name: document.getElementById('studentName').value.trim(),
+            subject: document.getElementById('subject').value,
+            date: document.getElementById('classDate').value,
+            duration: parseFloat(document.getElementById('duration').value),
+            rate: parseFloat(document.getElementById('rate').value),
+            status: 'Pending'
+        };
+
+        records.unshift(rec);
+        saveData();
+        
+        submitBtn.disabled = true;
+        btnText.innerText = "Syncing...";
+        btnLoading.classList.remove('d-none');
+        updateSyncStatus("Syncing...");
+
+        try {
+            await fetch(googleAppScriptURL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(rec)
+            });
+            updateSyncStatus("Data Berjaya Disimpan");
+        } catch (error) {
+            console.error("Sync Error:", error);
+            updateSyncStatus("Sync Gagal (Lokal Sahaja)");
+        } finally {
+            submitBtn.disabled = false;
+            btnText.innerText = "Simpan & Sync ke Cloud";
+            btnLoading.classList.add('d-none');
+            e.target.reset();
+            document.getElementById('classDate').valueAsDate = new Date();
+            initApp();
+            
+            const payTab = new bootstrap.Tab(document.getElementById('pay-tab'));
+            payTab.show();
+        }
+    });
+
+    // --- DATA HANDLING ---
+    function saveData() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    function renderRecords() {
+        const list = document.getElementById('recordList');
+        if(records.length === 0) {
+            list.innerHTML = `<tr><td colspan="6" class="text-center py-5 text-muted">Tiada rekod disimpan.</td></tr>`;
+            return;
+        }
+        
+        list.innerHTML = records.map(r => `
+            <tr>
+                <td class="ps-3">
+                    <input type="checkbox" class="form-check-input row-checkbox" value="${r.id}" onchange="updateSelection()">
+                </td>
+                <td>
+                    <div class="fw-bold text-dark">${r.name}</div>
+                    <small class="text-primary fw-600 text-uppercase">${r.subject}</small>
+                </td>
+                <td class="small text-muted">${formatDate(r.date)}</td>
+                <td class="fw-bold">RM ${(r.duration * r.rate).toFixed(2)}</td>
+                <td>
+                    <span class="status-badge ${r.status === 'Paid' ? 'badge-paid' : 'badge-pending'}" onclick="toggleStatus('${r.id}')">
+                        ${r.status === 'Paid' ? 'Selesai' : 'Tunggakan'}
+                    </span>
+                </td>
+                <td class="text-end pe-3">
+                    <button type="button" class="btn btn-sm text-danger" onclick="deleteRecord('${r.id}')" title="Padam">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function toggleStatus(id) {
+        const index = records.findIndex(r => r.id === id);
+        if(index !== -1) {
+            records[index].status = records[index].status === 'Paid' ? 'Pending' : 'Paid';
+            saveData();
+            initApp();
+        }
+    }
+
+    function deleteRecord(id) {
+        if(confirm("Adakah anda pasti mahu memadam rekod ini?")) {
+            records = records.filter(r => r.id !== id);
+            saveData();
+            initApp();
+        }
+    }
+
+    function clearAllData() {
+        if(confirm("⚠️ PERHATIAN: Semua data akan dipadam kekal. Anda pasti?")) {
+            records = [];
+            saveData();
+            initApp();
+        }
+    }
+
+    // --- SELECTION & INVOICE ---
+    function updateSelection() {
+        const checked = document.querySelectorAll('.row-checkbox:checked');
+        const bar = document.getElementById('actionBar');
+        document.getElementById('selectedCount').innerText = checked.length;
+        bar.style.display = checked.length > 0 ? 'flex' : 'none';
+    }
+
+    function toggleSelectAll(master) {
+        document.querySelectorAll('.row-checkbox').forEach(cb => cb.checked = master.checked);
+        updateSelection();
+    }
+
+    function deselectAll() {
+        document.getElementById('selectAll').checked = false;
+        document.querySelectorAll('.row-checkbox').forEach(cb => cb.checked = false);
+        updateSelection();
+    }
+
+    function generateBulkInvoice() {
+        const selectedIds = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.value);
+        const selectedRecs = records.filter(r => selectedIds.includes(r.id));
+        
+        if (selectedRecs.length === 0) return;
+
+        const names = [...new Set(selectedRecs.map(r => r.name))];
+        if (names.length > 1) {
+            alert("Ralat: Sila pilih sesi untuk murid yang sama sahaja untuk menjana invois pukal.");
+            return;
+        }
+
+        const hasPending = selectedRecs.some(r => r.status === 'Pending');
+        document.getElementById('doc-type').innerText = hasPending ? 'INVOIS' : 'RESIT RASMI';
+        document.getElementById('customer-name').innerText = selectedRecs[0].name;
+        document.getElementById('print-date').innerText = formatDate(new Date());
+
+        let grandTotal = 0;
+        const sorted = [...selectedRecs].sort((a, b) => new Date(a.date) - new Date(b.date));
+
+        const html = sorted.map(r => {
+            const sub = r.duration * r.rate;
+            grandTotal += sub;
+            return `
+                <tr>
+                    <td class="py-3 px-3 border-bottom">${formatDate(r.date)}</td>
+                    <td class="py-3 border-bottom">${r.subject}</td>
+                    <td class="text-center py-3 border-bottom">${r.duration}</td>
+                    <td class="text-end py-3 border-bottom">RM ${r.rate.toFixed(2)}</td>
+                    <td class="text-end fw-bold py-3 px-3 border-bottom">RM ${sub.toFixed(2)}</td>
+                </tr>
+            `;
+        }).join('');
+
+        document.getElementById('invoice-items').innerHTML = html;
+        document.getElementById('grand-total').innerText = grandTotal.toFixed(2);
+        
+        // Sembunyikan aplikasi utama, tunjukkan area cetak
+        document.querySelectorAll('.no-print').forEach(el => el.style.display = 'none');
+        document.getElementById('invoice-print-area').style.display = 'block';
+        window.scrollTo(0,0);
+    }
+
+    function printDocument() {
+        // Panggil dialog cetak sistem
+        window.print();
+    }
+
+    function closePreview() {
+        document.getElementById('invoice-print-area').style.display = 'none';
+        document.querySelectorAll('.no-print').forEach(el => {
+            // Pulihkan paparan asal
+            if(el.id === 'actionBar') {
+                updateSelection(); // Logik sedia ada akan tentukan display bar
+            } else {
+                el.style.display = '';
+            }
+        });
+    }
+
+    // --- STATS & UTILS ---
+    function updateStats() {
+        let paid = 0, pending = 0;
+        records.forEach(r => {
+            const total = r.duration * r.rate;
+            if(r.status === 'Paid') paid += total; else pending += total;
+        });
+        document.getElementById('stat-paid').innerText = `RM ${paid.toFixed(2)}`;
+        document.getElementById('stat-pending').innerText = `RM ${pending.toFixed(2)}`;
+        document.getElementById('stat-count').innerText = records.length;
+    }
+
+    function formatDate(d) {
+        return new Date(d).toLocaleDateString('ms-MY', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function updateStudentSuggestions() {
+        const datalist = document.getElementById('studentSuggestions');
+        const uniqueNames = [...new Set(records.map(r => r.name))];
+        datalist.innerHTML = uniqueNames.map(name => `<option value="${name}">`).join('');
+    }
+
+    function copyBankAccount() {
+        const num = document.getElementById('bankAccNo').innerText;
+        const temp = document.createElement('textarea');
+        temp.value = num;
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+            document.execCommand('copy');
+            alert("Nombor akaun disalin ke clipboard!");
+        } catch (err) {
+            console.error('Gagal menyalin', err);
+        }
+        document.body.removeChild(temp);
+    }
+
+    function updateSyncStatus(msg) {
+        const icon = msg === "Syncing..." ? "circle-notch fa-spin" : (msg.includes("Gagal") ? "exclamation-triangle" : "check-circle");
+        document.getElementById('syncStatus').innerHTML = `<i class="fas fa-${icon} me-1"></i> ${msg}`;
+    }
+
+    function updateChart() {
+        const canvas = document.getElementById('incomeChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const months = ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogo", "Sep", "Okt", "Nov", "Dis"];
+        const monthlyData = new Array(12).fill(0);
+        
+        records.forEach(r => {
+            const m = new Date(r.date).getMonth();
+            monthlyData[m] += (r.duration * r.rate);
+        });
+
+        if(myChart) myChart.destroy();
+        myChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: months,
+                datasets: [{ 
+                    label: 'Pendapatan (RM)', 
+                    data: monthlyData, 
+                    backgroundColor: '#1e3a8a',
+                    borderRadius: 8,
+                    barThickness: 20
+                }]
+            },
+            options: { 
+                responsive: true, 
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { 
+                    y: { beginAtZero: true, grid: { color: '#f1f5f9' } }, 
+                    x: { grid: { display: false } } 
+                }
+            }
+        });
+    }
+</script>
+</body>
+</html>
